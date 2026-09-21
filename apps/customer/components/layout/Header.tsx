@@ -316,14 +316,14 @@ export const Header: React.FC = () => {
                       {/* Nav items */}
                       <div className="p-2 space-y-0.5">
                         {[
-                          { icon: 'receipt_long', label: 'My Orders', sub: 'View order history' },
-                          { icon: 'military_tech', label: 'Rewards Hub', sub: `${loyaltyPoints} pts available` },
-                          { icon: 'location_on', label: 'Saved Addresses', sub: 'Manage delivery spots' },
-                          { icon: 'settings', label: 'Account Settings', sub: 'Preferences & security' },
+                          { icon: 'receipt_long', label: 'My Orders', sub: 'View order history', tab: 'orders' as const },
+                          { icon: 'military_tech', label: 'Rewards Hub', sub: `${loyaltyPoints} pts available`, tab: 'rewards' as const },
+                          { icon: 'location_on', label: 'Saved Addresses', sub: 'Manage delivery spots', tab: 'addresses' as const },
+                          { icon: 'settings', label: 'Account Settings', sub: 'Preferences & security', tab: 'settings' as const },
                         ].map(item => (
                           <button
                             key={item.label}
-                            onClick={() => setIsUserMenuOpen(false)}
+                            onClick={() => { setIsUserMenuOpen(false); setCustomerTab(item.tab); }}
                             className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left transition-colors cursor-pointer group ${
                               themeMode === 'warm' ? 'hover:bg-[#f5ede4]' :
                               themeMode === 'dark' ? 'hover:bg-[#2e302f]' :

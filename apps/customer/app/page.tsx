@@ -15,6 +15,9 @@ import { CheckoutView } from '../components/customer/CheckoutView';
 import { OrderTrackingView } from '../components/customer/OrderTrackingView';
 import { RewardsView } from '../components/customer/RewardsView';
 import { CustomerSupport } from '../components/customer/CustomerSupport';
+import { OrdersView } from '../components/customer/OrdersView';
+import { AddressesView } from '../components/customer/AddressesView';
+import { SettingsView } from '../components/customer/SettingsView';
 
 const MainAppContent: React.FC = () => {
   const {
@@ -38,6 +41,12 @@ const MainAppContent: React.FC = () => {
         return <RewardsView />;
       case 'support':
         return <CustomerSupport />;
+      case 'orders':
+        return <OrdersView />;
+      case 'addresses':
+        return <AddressesView />;
+      case 'settings':
+        return <SettingsView />;
       default:
         return <CustomerHome />;
     }
@@ -53,7 +62,7 @@ const MainAppContent: React.FC = () => {
       }`} data-theme-aware>
         <Header />
 
-      <div className="flex-1 w-[calc(100%-1.5rem)] sm:w-[calc(100%-2.5rem)] max-w-7xl mx-auto pt-24 pb-4 sm:pb-5 overflow-x-hidden">
+      <div className="flex-1 max-w-7xl w-full mx-auto px-2 sm:px-4 lg:px-6 pt-24 pb-4 sm:pb-5 overflow-x-hidden">
         <main className="w-full">
           {renderActiveView()}
         </main>
