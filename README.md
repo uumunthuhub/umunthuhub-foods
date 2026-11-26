@@ -76,6 +76,7 @@ pnpm dev
 pnpm dev:customer   # → http://localhost:3000
 pnpm dev:admin      # → http://localhost:3001
 pnpm dev:mobile
+
 What’s Included
 Clean monorepo structure
 Shared UI component library
@@ -101,7 +102,7 @@ Email: graysoncomrade7@gmail.com
 Phone: +265 992 629 908 / +265 883 220 981
 Live Demos
 Customer App: [umunthuhub-foods-customer.vercel.app](https://umunthuhub-foods-customer.vercel.app/)
-```
 Admin Portal: [umunthuhub-foods-admin-r4sw.vercel.app](https://umunthuhub-foods-admin-r4sw.vercel.app/)
+```
 Status: Prototype / UI Foundation
 Not production-ready — intended as a high-quality starting point for further development.
