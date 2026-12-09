@@ -8,6 +8,7 @@ const COUNT = 60;
 
 interface Particle {
   x: Animated.Value;
+  initialX: number;
   y: Animated.Value;
   rotate: Animated.Value;
   opacity: Animated.Value;
@@ -17,8 +18,10 @@ interface Particle {
 }
 
 function makeParticle(i: number): Particle {
+  const initialX = W * 0.3 + Math.random() * W * 0.4;
   return {
-    x: new Animated.Value(W * 0.3 + Math.random() * W * 0.4),
+    x: new Animated.Value(initialX),
+    initialX,
     y: new Animated.Value(-20),
     rotate: new Animated.Value(0),
     opacity: new Animated.Value(1),
@@ -45,9 +48,13 @@ export function Confetti({ running, onDone }: ConfettiProps) {
     started.current = true;
 
     const anims = particles.map((p, i) => {
+      p.x.setValue(p.initialX);
+      p.y.setValue(-20);
+      p.rotate.setValue(0);
+      p.opacity.setValue(1);
       const delay = Math.random() * 400;
       const duration = 1400 + Math.random() * 800;
-      const targetX = p.x._value + (Math.random() - 0.5) * 200;
+      const targetX = p.initialX + (Math.random() - 0.5) * 200;
       const targetY = H * 0.65 + Math.random() * H * 0.2;
 
       return Animated.sequence([

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import Image from 'next/image';
 import { useApp } from '../../context/AppContext';
 
 const TRENDING = [
@@ -38,11 +39,14 @@ export const CustomerSearchBar: React.FC = () => {
 
   // Focus input when modal opens
   useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 80);
-    } else {
-      setQuery('');
-    }
+    const timer = setTimeout(() => {
+      if (isOpen) {
+        inputRef.current?.focus();
+      } else {
+        setQuery('');
+      }
+    }, isOpen ? 80 : 0);
+    return () => clearTimeout(timer);
   }, [isOpen]);
 
   // Deduplicate + search
@@ -261,9 +265,11 @@ export const CustomerSearchBar: React.FC = () => {
                             'hover:bg-[#f9f0ed]'
                           }`}
                         >
-                          <img
+                          <Image
                             src={item.image}
                             alt={item.name}
+                            width={48}
+                            height={48}
                             className={`w-12 h-12 rounded-xl object-cover border shrink-0 ${
                               themeMode === 'warm' ? 'border-[#d4c4b8]/50' :
                               themeMode === 'dark' ? 'border-white/20' :

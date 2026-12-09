@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
+import type { CustomerTab } from '@umunthuhub/shared-types';
 import { useApp } from '../../context/AppContext';
 import { CustomerSearchBar } from './CustomerSearchBar';
 
@@ -43,7 +45,7 @@ export const Header: React.FC = () => {
   };
 
   const handleMobileNav = (tab: string) => {
-    setCustomerTab(tab as any);
+    setCustomerTab(tab as CustomerTab);
     setIsMobileSidebarOpen(false);
   };
 
@@ -123,29 +125,16 @@ export const Header: React.FC = () => {
                   themeMode === 'dark' ? 'border-white/20 bg-[#242625]' :
                   'border-[#e1bfb5]/60 bg-white'
                 }`}>
-                  <img src="/umunthuhub-logo.png" alt="Umunthuhub Logo" className="w-full h-full object-cover" />
+                  <Image src="/umunthuhub-logo.png" alt="Umunthuhub Logo" width={48} height={48} className="w-full h-full object-cover" />
                 </div>
                 <div className="flex flex-col min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className={`font-heading font-extrabold text-sm sm:text-base tracking-tight whitespace-nowrap ${
-                      themeMode === 'warm' ? 'text-[#3d2b1f]' :
-                      themeMode === 'dark' ? 'text-[#f5f5f5]' :
-                      'text-[#1a1c1c]'
-                    }`}>
-                      <span className="hidden sm:inline">Umunthuhub</span>
-                      <span className="text-[#ab3500]"><span className="sm:hidden">U</span>-Foods</span>
-                    </span>
-                    <span className="hidden md:inline-block px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider rounded-md border bg-[#ab3500]/15 text-[#ab3500] border-[#ab3500]/30 whitespace-nowrap">
-                      FOOD HUB
-                    </span>
-                  </div>
-                  <p className={`text-[10px] font-semibold leading-none hidden xl:block ${
-                    themeMode === 'warm' ? 'text-[#6b5a4a]' :
-                    themeMode === 'dark' ? 'text-[#c4c4c4]' :
-                    'text-[#8d7168]'
+                  <span className={`font-heading font-extrabold text-sm sm:text-base tracking-tight whitespace-nowrap ${
+                    themeMode === 'warm' ? 'text-[#3d2b1f]' :
+                    themeMode === 'dark' ? 'text-[#f5f5f5]' :
+                    'text-[#1a1c1c]'
                   }`}>
-                    Artisanal Multi-Kitchen Ecosystem
-                  </p>
+                    Umunthuhub <span className="text-[#ab3500]">Foods</span>
+                  </span>
                 </div>
               </button>
             </div>
@@ -169,7 +158,7 @@ export const Header: React.FC = () => {
                   return (
                     <button
                       key={item.id}
-                      onClick={() => setCustomerTab(item.id as any)}
+                      onClick={() => setCustomerTab(item.id as CustomerTab)}
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                         isActive
                           ? 'bg-[#ab3500] text-white shadow-md shadow-[#ab3500]/25 font-bold'
@@ -240,9 +229,11 @@ export const Header: React.FC = () => {
                   aria-label="Open user menu"
                   aria-expanded={isUserMenuOpen}
                 >
-                  <img
+                  <Image
                     src="/umunthuai.png"
                     alt="Grayson Comrade"
+                    width={36}
+                    height={36}
                     className="w-full h-full rounded-full object-cover"
                   />
                   {/* Online indicator */}
@@ -266,9 +257,11 @@ export const Header: React.FC = () => {
                       }`}>
                         <div className="flex items-center gap-3">
                           <div className="relative shrink-0">
-                            <img
+                            <Image
                               src="/umunthuai.png"
                               alt="Grayson Comrade"
+                              width={48}
+                              height={48}
                               className="w-12 h-12 rounded-full object-cover ring-2 ring-[#ab3500]/30 shadow-md"
                             />
                             <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#00ae81] border-2 border-white" />
@@ -394,9 +387,11 @@ export const Header: React.FC = () => {
               themeMode === 'dark' ? 'border-white/20' :
               'border-[#ab3500]/15'
             }`}>
-              <img
+              <Image
                 src="/umunthuai.png"
                 alt="Grayson Comrade"
+                width={40}
+                height={40}
                 className="w-10 h-10 rounded-xl object-cover border-2 border-white shadow-md shrink-0"
               />
               <div className="flex-1 min-w-0">

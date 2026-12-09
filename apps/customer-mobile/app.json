@@ -2,6 +2,7 @@
   "expo": {
     "name": "customer-mobile",
     "slug": "customer-mobile",
+    "owner": "umunthuhub",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/umunthuhub-logo.png",
@@ -40,6 +41,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "b7954fca-43f9-409a-a06f-0f42ba1ffa32"
+      }
     }
   }
 }

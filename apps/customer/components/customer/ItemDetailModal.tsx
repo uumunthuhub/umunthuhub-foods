@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Image from "next/image";
 import { useApp } from "../../context/AppContext";
 import { MenuItem } from "@umunthuhub/shared-types";
 
@@ -23,17 +24,19 @@ export const ItemDetailModal: React.FC = () => {
 
   // Initialize default options when modal opens
   useEffect(() => {
-    if (item && item.options) {
-      const defaults: Record<string, string> = {};
-      item.options.forEach((opt) => {
-        if (opt.required && opt.choices.length > 0) {
-          defaults[opt.name] = opt.choices[0].name;
-        }
-      });
+    if (!item || !item.options) return;
+    const defaults: Record<string, string> = {};
+    item.options.forEach((opt) => {
+      if (opt.required && opt.choices.length > 0) {
+        defaults[opt.name] = opt.choices[0].name;
+      }
+    });
+    const frameId = requestAnimationFrame(() => {
       setSelectedOptions(defaults);
       setQuantity(1);
       setInstructions("");
-    }
+    });
+    return () => cancelAnimationFrame(frameId);
   }, [item]);
 
   if (!isItemModalOpen || !item) return null;
@@ -94,10 +97,12 @@ export const ItemDetailModal: React.FC = () => {
       >
         {/* Header Image */}
         <div className="relative h-64 w-full overflow-hidden bg-black/5">
-          <img
+          <Image
             src={item.image}
             alt={item.name}
-            className="w-full h-full object-cover"
+            fill
+            sizes="(max-width: 640px) 100vw, 512px"
+            className="object-cover"
           />
           <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/20 to-transparent" />
 

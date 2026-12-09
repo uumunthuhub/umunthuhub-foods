@@ -5,9 +5,13 @@ import {
   Persona, VendorTab, RiderTab, AdminTab, CorporateTab,
   Tenant, MenuItem, Order, RiderJob, Promotion, SupportTicket, 
   TeamMember, CorporatePackage, OrderStatus,
-  StaffMember, StaffShift, PlatformSettings, LoyaltyReward 
+  StaffMember, StaffShift, PlatformSettings, LoyaltyReward,
+  mapApiRestaurantToTenant,
+  mapApiMenuItemToMenuItem,
+  mapApiOrderToOrder,
 } from '@umunthuhub/shared-types';
 import { dbService } from '../db/indexedDB';
+import { adminApi, setAdminTenantId } from '../lib/api';
 import confetti from 'canvas-confetti';
 
 interface ToastMessage {
@@ -143,43 +147,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [corporateTab, setCorporateTab] = useState<CorporateTab>('catalog');
 
   // Tenants & Store State
-  const [tenants, setTenants] = useState<Tenant[]>(() => dbService.getTenants());
-  const [currentTenantId, setCurrentTenantId] = useState<string>('tenant-green-bistro');
-  const [selectedRestaurantId, setSelectedRestaurantId] = useState<string>('tenant-green-bistro');
-  const [currentOrganizationId, setCurrentOrganizationId] = useState<string>('org-vance-hospitality');
+  const [tenants, setTenants] = useState<Tenant[]>([]);
+  const [currentTenantId, setCurrentTenantId] = useState<string>('');
+  const [selectedRestaurantId, setSelectedRestaurantId] = useState<string>('');
+  const [currentOrganizationId, setCurrentOrganizationId] = useState<string>('');
 
   // Menu State
-  const [menuItems, setMenuItems] = useState<MenuItem[]>(() => dbService.getMenuItems());
+  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
 
   // Orders State
-  const [orders, setOrders] = useState<Order[]>(() => dbService.getOrders());
-  const [activeOrder, setActiveOrder] = useState<Order | null>(() => {
-    const list = dbService.getOrders();
-    return list.find(o => o.status !== 'delivered' && o.status !== 'cancelled') || list[0] || null;
-  });
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [activeOrder, setActiveOrder] = useState<Order | null>(null);
 
   // Rider State
-  const [riderJobs, setRiderJobs] = useState<RiderJob[]>(() => dbService.getRiderJobs());
-  const [currentJob, setCurrentJob] = useState<RiderJob | null>(() => {
-    const jobs = dbService.getRiderJobs();
-    return jobs.find(j => j.status === 'accepted' || j.status === 'at_pickup' || j.status === 'picked_up' || j.status === 'at_dropoff') || jobs[0] || null;
-  });
+  const [riderJobs, setRiderJobs] = useState<RiderJob[]>([]);
+  const [currentJob, setCurrentJob] = useState<RiderJob | null>(null);
   const [incomingOffer, setIncomingOffer] = useState<RiderJob | null>(null);
 
   // Support State
-  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>(() => dbService.getSupportTickets());
-  const [activeTicket, setActiveTicket] = useState<SupportTicket | null>(() => dbService.getSupportTickets()[0] || null);
+  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
+  const [activeTicket, setActiveTicket] = useState<SupportTicket | null>(null);
 
 
   // Corporate & Team State
-  const [corporatePackages] = useState<CorporatePackage[]>(() => dbService.getCorporatePackages());
-  const [teamMembers, setTeamMembers] = useState<TeamMember[]>(() => dbService.getTeamMembers());
-  const [staffMembers, setStaffMembers] = useState<StaffMember[]>(() => dbService.getStaffMembers());
-  const [staffShifts, setStaffShifts] = useState<StaffShift[]>(() => dbService.getStaffShifts());
+  const [corporatePackages] = useState<CorporatePackage[]>([]);
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
+  const [staffMembers, setStaffMembers] = useState<StaffMember[]>([]);
+  const [staffShifts, setStaffShifts] = useState<StaffShift[]>([]);
   const [platformSettings, setPlatformSettings] = useState<PlatformSettings>(() => dbService.getPlatformSettings());
-  const [promotions, setPromotions] = useState<Promotion[]>(() => dbService.getPromotions());
-  const [loyaltyRewards, setLoyaltyRewards] = useState<LoyaltyReward[]>(() => dbService.getLoyaltyRewards());
-  const [loyaltyPoints, setLoyaltyPoints] = useState<number>(() => dbService.getLoyaltyPoints());
+  const [promotions, setPromotions] = useState<Promotion[]>([]);
+  const [loyaltyRewards, setLoyaltyRewards] = useState<LoyaltyReward[]>([]);
+  const [loyaltyPoints, setLoyaltyPoints] = useState<number>(0);
 
   // UI Modal States
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -220,6 +218,85 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [themeMode]);
 
   useEffect(() => {
+    setAdminTenantId(currentTenantId);
+  }, [currentTenantId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const apiRestaurants = await adminApi.getAllRestaurants();
+        if (cancelled) return;
+        const mappedTenants = apiRestaurants.map(mapApiRestaurantToTenant);
+        setTenants(mappedTenants);
+
+        const targetTenantId = currentTenantId || mappedTenants[0]?.id || '';
+        if (!currentTenantId && targetTenantId) {
+          setCurrentTenantId(targetTenantId);
+          setSelectedRestaurantId(targetTenantId);
+        }
+
+        if (!targetTenantId) return;
+        setAdminTenantId(targetTenantId);
+
+        const [menuCategories, apiOrders, apiPromos] = await Promise.all([
+          adminApi.getRestaurantMenu(targetTenantId).catch(() => []),
+          adminApi.listTenantOrders().catch(() => []),
+          adminApi.listPromotions().catch(() => []),
+        ]);
+        if (cancelled) return;
+
+        setMenuItems(
+          menuCategories.flatMap((cat) =>
+            cat.items.map((item) =>
+              mapApiMenuItemToMenuItem(item, (cat.name as MenuItem['category']) || 'Mains'),
+            ),
+          ),
+        );
+
+        const activeTenant = mappedTenants.find((t) => t.id === targetTenantId);
+        const mappedOrders = apiOrders.map((o) =>
+          mapApiOrderToOrder(o, {
+            tenantName: activeTenant?.name,
+            tenantAddress: activeTenant?.address,
+          }),
+        );
+        setOrders(mappedOrders);
+        setActiveOrder(
+          mappedOrders.find((o) => o.status !== 'delivered' && o.status !== 'cancelled') ??
+            mappedOrders[0] ??
+            null,
+        );
+
+        setPromotions(
+          apiPromos.map((p) => ({
+            id: p.id,
+            tenantId: p.tenantId,
+            code: p.code,
+            description: p.description ?? '',
+            discountType: p.discountType,
+            discountValue: Number(p.discountValue),
+            minOrder: Number(p.minOrder),
+            maxDiscount: p.maxDiscount != null ? Number(p.maxDiscount) : undefined,
+            usageCount: p.usageCount,
+            usageLimit: p.usageLimit,
+            expiresAt: p.expiresAt ?? '',
+            isActive: p.isActive,
+            revenueGenerated: 0,
+            targetAudience:
+              (p.targetSegment as Promotion['targetAudience']) || 'All Customers',
+          })),
+        );
+      } catch {
+        // Backend unreachable or unauthenticated
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentTenantId]);
+
+  useEffect(() => {
     const overlay = document.getElementById('theme-transition-overlay');
     if (overlay) {
       if (isThemeTransitioning) {
@@ -235,14 +312,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const showToast = useCallback((title: string, message: string, type: ToastMessage['type'] = 'info') => {
     const id = 'toast-' + Math.random().toString(36).substring(2, 9);
-    setToasts((prev: any) => [...prev, { id, title, message, type }]);
+    setToasts((prev) => [...prev, { id, title, message, type }]);
     setTimeout(() => {
-      setToasts((prev: any[]) => prev.filter((t: { id: string; }) => t.id !== id));
+      setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 4500);
   }, []);
 
   const dismissToast = useCallback((id: string) => {
-    setToasts((prev: any[]) => prev.filter((t: { id: string; }) => t.id !== id));
+    setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
   const signOut = useCallback(() => {
@@ -265,29 +342,71 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [showToast]);
 
   // Derived current tenant & selected restaurant
-  const currentTenant = tenants.find((t: { id: any; }) => t.id === currentTenantId) || tenants[0];
-  const selectedRestaurant = tenants.find((t: { id: any; }) => t.id === selectedRestaurantId) || tenants[0];
+  const currentTenant = tenants.find((t) => t.id === currentTenantId) || tenants[0];
+  const selectedRestaurant = tenants.find((t) => t.id === selectedRestaurantId) || tenants[0];
 
-  // Refresh data from DB helper
+  // Refresh live data from API
   const refreshData = useCallback(() => {
-    setTenants(dbService.getTenants());
-    setMenuItems(dbService.getMenuItems());
-    setOrders(dbService.getOrders());
-    setRiderJobs(dbService.getRiderJobs());
-    setPromotions(dbService.getPromotions());
-    setSupportTickets(dbService.getSupportTickets());
-    setLoyaltyRewards(dbService.getLoyaltyRewards());
-    setLoyaltyPoints(dbService.getLoyaltyPoints());
-    setTeamMembers(dbService.getTeamMembers());
-    setStaffMembers(dbService.getStaffMembers());
-    setStaffShifts(dbService.getStaffShifts());
-    setPlatformSettings(dbService.getPlatformSettings());
-  }, []);
+    void (async () => {
+      try {
+        const apiRestaurants = await adminApi.getAllRestaurants();
+        const mappedTenants = apiRestaurants.map(mapApiRestaurantToTenant);
+        setTenants(mappedTenants);
+        const targetTenantId = currentTenantId || mappedTenants[0]?.id || '';
+        if (!targetTenantId) return;
+        setAdminTenantId(targetTenantId);
+        const [menuCategories, apiOrders, apiPromos] = await Promise.all([
+          adminApi.getRestaurantMenu(targetTenantId).catch(() => []),
+          adminApi.listTenantOrders().catch(() => []),
+          adminApi.listPromotions().catch(() => []),
+        ]);
+        setMenuItems(
+          menuCategories.flatMap((cat) =>
+            cat.items.map((item) =>
+              mapApiMenuItemToMenuItem(item, (cat.name as MenuItem['category']) || 'Mains'),
+            ),
+          ),
+        );
+        const activeTenant = mappedTenants.find((t) => t.id === targetTenantId);
+        setOrders(
+          apiOrders.map((o) =>
+            mapApiOrderToOrder(o, {
+              tenantName: activeTenant?.name,
+              tenantAddress: activeTenant?.address,
+            }),
+          ),
+        );
+        setPromotions(
+          apiPromos.map((p) => ({
+            id: p.id,
+            tenantId: p.tenantId,
+            code: p.code,
+            description: p.description ?? '',
+            discountType: p.discountType,
+            discountValue: Number(p.discountValue),
+            minOrder: Number(p.minOrder),
+            maxDiscount: p.maxDiscount != null ? Number(p.maxDiscount) : undefined,
+            usageCount: p.usageCount,
+            usageLimit: p.usageLimit,
+            expiresAt: p.expiresAt ?? '',
+            isActive: p.isActive,
+            revenueGenerated: 0,
+            targetAudience:
+              (p.targetSegment as Promotion['targetAudience']) || 'All Customers',
+          })),
+        );
+      } catch {
+        // Ignore if offline or unauthenticated
+      }
+    })();
+  }, [currentTenantId]);
 
   // Play audio chimes
   const playSound = (soundType: 'success' | 'alert' | 'ding') => {
     try {
-      const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const AudioCtx = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const audioCtx = new AudioCtx();
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       osc.connect(gain);
@@ -331,11 +450,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateOrderStatus = (orderId: string, status: OrderStatus) => {
-    dbService.updateOrderStatus(orderId, status);
-    refreshData();
+    setOrders((prev) =>
+      prev.map((o) => (o.id === orderId ? { ...o, status } : o)),
+    );
     if (activeOrder && activeOrder.id === orderId) {
-      setActiveOrder((prev: any) => prev ? { ...prev, status } : null);
+      setActiveOrder((prev) => prev ? { ...prev, status } : null);
     }
+    void adminApi.updateOrderStatus(orderId, status).catch(() => undefined);
     showToast('Order Status Updated', `Order marked as ${status.replace('_', ' ').toUpperCase()}`, 'info');
   };
 
@@ -445,8 +566,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const togglePromotionStatus = (promoId: string) => {
-    dbService.togglePromotion(promoId);
-    refreshData();
+    setPromotions((prev) =>
+      prev.map((p) => (p.id === promoId ? { ...p, isActive: !p.isActive } : p)),
+    );
   };
 
   const createPromotion = (promoData: Omit<Promotion, 'id' | 'usageCount' | 'revenueGenerated'>) => {
@@ -456,8 +578,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       usageCount: 0,
       revenueGenerated: 0
     };
-    dbService.addPromotion(newPromo);
-    refreshData();
+    setPromotions((prev) => [newPromo, ...prev]);
+    const targetSegmentMap: Record<
+      Promotion['targetAudience'],
+      'all' | 'first_time' | 'vip' | 'churn_risk'
+    > = {
+      'All Customers': 'all',
+      'First-Time': 'first_time',
+      'VIP Loyalty': 'vip',
+      'Late Night': 'all',
+    };
+    void adminApi
+      .createPromotion({
+        code: promoData.code,
+        description: promoData.description,
+        discountType: promoData.discountType,
+        discountValue: promoData.discountValue,
+        minOrder: promoData.minOrder,
+        maxDiscount: promoData.maxDiscount,
+        usageLimit: promoData.usageLimit,
+        targetSegment: targetSegmentMap[promoData.targetAudience] ?? 'all',
+        expiresAt: promoData.expiresAt || undefined,
+      })
+      .then(() => refreshData())
+      .catch(() => undefined);
     showToast('Promotion Created', `Code ${newPromo.code} is now active!`, 'success');
   };
 
@@ -466,20 +610,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...itemData,
       id: 'item-' + Date.now()
     };
-    dbService.addMenuItem(newItem);
-    refreshData();
-    showToast('Menu Item Added', `${newItem.name} added to ${currentTenant.name}`, 'success');
+    setMenuItems((prev) => [newItem, ...prev]);
+    showToast('Menu Item Added', `${newItem.name} added to ${currentTenant?.name ?? 'store'}`, 'success');
   };
 
   const updateMenuItem = (item: MenuItem) => {
-    dbService.updateMenuItem(item);
-    refreshData();
+    setMenuItems((prev) => prev.map((m) => (m.id === item.id ? item : m)));
+    void adminApi
+      .updateMenuItem(item.id, {
+        name: item.name,
+        description: item.description,
+        price: item.price,
+        isAvailable: item.inStock,
+      })
+      .catch(() => undefined);
     showToast('Menu Item Updated', `${item.name} changes saved successfully`, 'success');
   };
 
   const toggleItemStock = (itemId: string) => {
-    dbService.toggleMenuItemStock(itemId);
-    refreshData();
+    const existing = menuItems.find((i) => i.id === itemId);
+    setMenuItems((prev) =>
+      prev.map((m) => (m.id === itemId ? { ...m, inStock: !m.inStock } : m)),
+    );
+    if (existing) {
+      void adminApi.setMenuItemAvailability(itemId, !existing.inStock).catch(() => undefined);
+    }
   };
 
   // Staff & Shifts Management

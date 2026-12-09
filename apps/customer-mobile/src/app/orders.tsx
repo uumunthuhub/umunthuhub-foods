@@ -313,12 +313,36 @@ function OrderTracking({ order, onBack }: { order: Order; onBack: () => void }) 
             </View>
           ))}
           <View style={[styles.receiptDivider, { borderTopColor: border }]}>
-            {[['Subtotal', `$${order.subtotal.toFixed(2)}`], ['Delivery Fee', `$${order.deliveryFee.toFixed(2)}`], ['Driver Tip', `$${order.tip.toFixed(2)}`]].map(([l, v]) => (
+            {[
+              ['Subtotal', `$${order.subtotal.toFixed(2)}`],
+              ...(order.discount > 0 ? [['Reward discount', `−$${order.discount.toFixed(2)}`]] : []),
+              ['Delivery Fee', `$${order.deliveryFee.toFixed(2)}`],
+              ['Tax', `$${order.tax.toFixed(2)}`],
+              ['Driver Tip', `$${order.tip.toFixed(2)}`],
+            ].map(([l, v]) => (
               <View key={l} style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
                 <Text style={{ color: textSecondary, fontSize: 12 }}>{l}</Text>
                 <Text style={{ color: textPrimary, fontSize: 12 }}>{v}</Text>
               </View>
             ))}
+            <View style={{ marginTop: 8 }}>
+              {order.rewardCode ? (
+                <Text style={{ color: '#15803d', fontWeight: '700', fontSize: 12, marginBottom: 4 }}>
+                  Voucher applied: {order.rewardCode}
+                </Text>
+              ) : null}
+              <Text style={{ color: textPrimary, fontWeight: '700', fontSize: 12 }}>
+                Delivering to {order.recipientName}
+              </Text>
+              <Text style={{ color: textSecondary, fontSize: 12, marginTop: 2 }}>
+                {order.address} · {order.recipientPhone}
+              </Text>
+              {order.deliveryInstructions ? (
+                <Text style={{ color: textSecondary, fontSize: 12, marginTop: 2 }}>
+                  Instructions: {order.deliveryInstructions}
+                </Text>
+              ) : null}
+            </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: border }}>
               <Text style={{ color: textPrimary, fontWeight: '800', fontSize: 15 }}>Paid via {order.paymentMethod}</Text>
               <Text style={{ color: '#f97316', fontWeight: '900', fontSize: 15 }}>${order.total.toFixed(2)}</Text>

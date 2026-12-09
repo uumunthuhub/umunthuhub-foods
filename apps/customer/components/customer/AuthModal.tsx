@@ -1,41 +1,72 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { useApp } from '../../context/AppContext';
+import { customerApi, setCustomerAuthToken } from '../../lib/api';
 import confetti from 'canvas-confetti';
 import { ForgotPasswordModal } from './ForgotPasswordModal';
 
 export const AuthModal: React.FC = () => {
-  const { isAuthModalOpen, setIsAuthModalOpen, setCustomerTab, showToast, themeMode } = useApp();
-  
+  const { isAuthModalOpen, setIsAuthModalOpen, setCustomerTab, refreshCustomerData, showToast, themeMode } = useApp();
+
   const [tab, setTab] = useState<'signin' | 'signup'>('signin');
   const [showForgotPassword, setShowForgotPassword] = useState(false);
-  
+
   // Sign in / Sign up state
-  const [email, setEmail] = useState('julian@greenbistro.com');
-  const [password, setPassword] = useState('••••••••••••');
-  const [name, setName] = useState('Julian Rossi');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isAuthModalOpen) return null;
 
-  const handleSignIn = (e: React.FormEvent) => {
+  const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
-    showToast('Signed In Successfully!', `Welcome back, ${email}`, 'success');
-    setIsAuthModalOpen(false);
+    setIsSubmitting(true);
+    try {
+      const auth = await customerApi.login(email.trim(), password);
+      if (auth.session?.accessToken) {
+        setCustomerAuthToken(auth.session.accessToken);
+      }
+      await refreshCustomerData();
+      showToast('Signed In Successfully!', `Welcome back, ${auth.user.fullName || auth.user.email}`, 'success');
+      setIsAuthModalOpen(false);
+    } catch (err) {
+      showToast('Sign In Failed', err instanceof Error ? err.message : 'Invalid credentials', 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleSignUp = (e: React.FormEvent) => {
+  const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
-    confetti({
-      particleCount: 60,
-      spread: 70,
-      origin: { y: 0.6 }
-    });
+    setIsSubmitting(true);
+    try {
+      const auth = await customerApi.register({
+        email: email.trim(),
+        password,
+        fullName: name.trim() || undefined,
+      });
+      if (auth.session?.accessToken) {
+        setCustomerAuthToken(auth.session.accessToken);
+      }
+      await refreshCustomerData();
+      confetti({
+        particleCount: 60,
+        spread: 70,
+        origin: { y: 0.6 }
+      });
 
-    setCustomerTab('home');
-    showToast('Epicurean Account Created!', `Welcome to Umunthuhub-Foods, ${name}! Enjoy $10 off your first order.`, 'success');
-    setIsAuthModalOpen(false);
+      setCustomerTab('home');
+      showToast('Account Created!', `Welcome to Umunthuhub-Foods, ${auth.user.fullName || email}!`, 'success');
+      setIsAuthModalOpen(false);
+    } catch (err) {
+      showToast('Registration Failed', err instanceof Error ? err.message : 'Unable to create account', 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -70,9 +101,11 @@ export const AuthModal: React.FC = () => {
             themeMode === 'dark' ? 'border-white/20' :
             'border-[#e1bfb5]'
           }`}>
-            <img
+            <Image
               src="/umunthuhub-logo.png"
               alt="Umunthuhub-Foods"
+              width={48}
+              height={48}
               className="w-full h-full object-cover"
             />
           </div>
@@ -253,7 +286,7 @@ export const AuthModal: React.FC = () => {
               themeMode === 'dark' ? 'text-[#e5e5e5]' :
               'text-[#1a1c1c]'
             }`}>
-              By creating an account, you agree to Umunthuhub-Foods' <span className="text-[#ab3500] font-semibold">Terms of Service</span> and <span className="text-[#ab3500] font-semibold">Privacy Policy</span>.
+              By creating an account, you agree to Umunthuhub-Foods&apos; <span className="text-[#ab3500] font-semibold">Terms of Service</span> and <span className="text-[#ab3500] font-semibold">Privacy Policy</span>.
             </div>
 
             <button

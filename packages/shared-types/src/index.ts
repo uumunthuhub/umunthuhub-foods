@@ -36,6 +36,7 @@ export interface AdminUser {
 
 export interface Tenant {
   id: string;
+  restaurantId?: string;
   organizationId?: string;
   name: string;
   slug: string;
@@ -102,7 +103,18 @@ export interface CartItem {
   itemTotal: number;
 }
 
-export type OrderStatus = 'incoming' | 'cooking' | 'ready' | 'picked_up' | 'delivered' | 'cancelled';
+export type OrderStatus = 'incoming' | 'accepted' | 'cooking' | 'ready' | 'picked_up' | 'delivered' | 'cancelled';
+
+export type PaymentMethodType = 'cod' | 'paychangu' | 'airtel_money' | 'tnm_mpamba' | 'card' | 'apple_pay' | 'cash' | 'corporate_account';
+
+export type PaymentStatusType =
+  | 'pending'
+  | 'authorized'
+  | 'captured'
+  | 'failed'
+  | 'refunded'
+  | 'partially_refunded'
+  | 'cancelled';
 
 export interface OrderItemSummary {
   menuItemId: string;
@@ -130,7 +142,12 @@ export interface Order {
   tip: number;
   total: number;
   status: OrderStatus;
-  paymentMethod: 'card' | 'apple_pay' | 'cash' | 'corporate_account';
+  paymentMethod: PaymentMethodType;
+  paymentStatus?: PaymentStatusType;
+  paymentTransactionId?: string;
+  paymentUrl?: string;
+  txRef?: string;
+  currency?: string;
   createdAt: string;
   estimatedDeliveryTime: string;
   cookingStartedAt?: string;
@@ -315,3 +332,5 @@ export interface PlatformSettings {
   themeMode: 'light' | 'dark' | 'system';
   brandAccentColor: string;
 }
+
+export * from './api-client';

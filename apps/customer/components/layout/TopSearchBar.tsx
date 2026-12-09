@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
+import Image from 'next/image';
 import { useApp } from '../../context/AppContext';
 import { MenuItem, Tenant } from '@umunthuhub/shared-types';
 
@@ -209,7 +210,7 @@ export const TopSearchBar: React.FC = () => {
               ].map(tab => (
                 <button
                   key={tab.id}
-                  onClick={() => setActiveFilter(tab.id as any)}
+                  onClick={() => setActiveFilter(tab.id as 'all' | 'dishes' | 'venues' | 'dietary')}
                   className={`px-3 py-1 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                     activeFilter === tab.id
                       ? 'bg-[#ab3500] text-white shadow-xs'
@@ -276,7 +277,7 @@ export const TopSearchBar: React.FC = () => {
                 </div>
 
                 {matchingTenants.length === 0 ? (
-                  <p className="text-xs text-[#8d7168] py-2">No restaurants match "{query}"</p>
+                  <p className="text-xs text-[#8d7168] py-2">No restaurants match &quot;{query}&quot;</p>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {matchingTenants.slice(0, 4).map(tenant => (
@@ -285,9 +286,11 @@ export const TopSearchBar: React.FC = () => {
                         onClick={() => handleSelectTenant(tenant)}
                         className="flex items-center gap-3 p-3 rounded-2xl bg-[#f9f9f9] hover:bg-[#f3f3f3] border border-[#e1bfb5]/40 transition-all cursor-pointer group hover:border-[#ab3500]/60 hover:shadow-sm"
                       >
-                        <img
+                        <Image
                           src={tenant.logo}
                           alt={tenant.name}
+                          width={48}
+                          height={48}
                           className="w-12 h-12 rounded-xl object-cover border border-[#e1bfb5]/50 shrink-0"
                         />
                         <div className="flex-1 min-w-0">
@@ -336,9 +339,11 @@ export const TopSearchBar: React.FC = () => {
                           onClick={() => handleSelectDish(dish)}
                           className="flex items-center gap-2.5 p-2.5 rounded-2xl bg-[#f9f9f9] hover:bg-[#f3f3f3] border border-[#e1bfb5]/40 transition-all cursor-pointer group hover:border-[#ab3500]/60 hover:shadow-sm"
                         >
-                          <img
+                          <Image
                             src={dish.image}
                             alt={dish.name}
+                            width={56}
+                            height={56}
                             className="w-14 h-14 rounded-xl object-cover border border-[#e1bfb5]/50 shrink-0"
                           />
                           <div className="flex-1 min-w-0">

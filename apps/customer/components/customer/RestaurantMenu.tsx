@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { useApp } from '../../context/AppContext';
 import { ScrollableContainer } from '@umunthuhub/ui';
 import { ProductCard } from '../common/ProductCard';
@@ -52,10 +53,12 @@ export const RestaurantMenu: React.FC = () => {
       {/* Restaurant Hero Banner */}
       <div className="relative rounded-3xl overflow-hidden glass-panel border border-[#e1bfb5]/60 shadow-xl">
         <div className="relative h-64 sm:h-80 w-full overflow-hidden">
-          <img
+          <Image
             src={selectedRestaurant.banner}
             alt={selectedRestaurant.name}
-            className="w-full h-full object-cover"
+            fill
+            sizes="(max-width: 1280px) 100vw, 1200px"
+            className="object-cover"
           />
           <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/30 to-black/20" />
 
@@ -81,9 +84,11 @@ export const RestaurantMenu: React.FC = () => {
           <div className="absolute bottom-6 left-6 right-6 text-white flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-2">
               <div className="flex items-center gap-3">
-                <img
+                <Image
                   src={selectedRestaurant.logo}
                   alt={selectedRestaurant.name}
+                  width={56}
+                  height={56}
                   className="w-14 h-14 rounded-2xl object-cover border-2 border-white shadow-md"
                 />
                 <div>
@@ -160,7 +165,7 @@ export const RestaurantMenu: React.FC = () => {
           ].map(f => (
             <button
               key={f.id}
-              onClick={() => setDietaryFilter(f.id as any)}
+              onClick={() => setDietaryFilter(f.id as 'all' | 'popular' | 'veg' | 'gf')}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
                 dietaryFilter === f.id
                   ? 'bg-[#00ae81] text-white'

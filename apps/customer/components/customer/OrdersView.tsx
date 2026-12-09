@@ -132,6 +132,15 @@ export const OrdersView: React.FC = () => {
                     }`}>
                       {getStatusLabel(order.status)}
                     </span>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      order.paymentStatus === 'captured'
+                        ? 'bg-[#00ae81]/15 text-[#006c4f]'
+                        : order.paymentStatus === 'failed' || order.paymentStatus === 'cancelled'
+                          ? 'bg-[#ba1a1a]/15 text-[#ba1a1a]'
+                          : 'bg-[#24619d]/15 text-[#24619d]'
+                    }`}>
+                      {order.paymentMethod.toUpperCase()} • {(order.paymentStatus ?? 'pending').toUpperCase()}
+                    </span>
                   </div>
                   <p className={`text-[10px] ${
                     themeMode === 'warm' ? 'text-[#6b5a4a]' :

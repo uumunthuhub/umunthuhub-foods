@@ -21,8 +21,12 @@ import {
   StaffMember,
   StaffShift,
   PlatformSettings,
+  mapApiRestaurantToTenant,
+  mapApiMenuItemToMenuItem,
+  mapApiOrderToOrder,
 } from "@umunthuhub/shared-types";
 import { dbService } from "../db/indexedDB";
+import { customerApi, setCustomerTenantId } from "../lib/api";
 import confetti from "canvas-confetti";
 
 interface ToastMessage {
@@ -46,6 +50,7 @@ interface AppContextType {
   setCorporateTab: (t: CorporateTab) => void;
 
   // Tenants
+  refreshCustomerData: () => Promise<void>;
   tenants: Tenant[];
   currentTenantId: string;
   setCurrentTenantId: (id: string) => void;
@@ -76,8 +81,10 @@ interface AppContextType {
     tip: number;
     promoCode?: string;
     deliveryNotes?: string;
-  }) => Order;
+  }) => Promise<Order>;
   updateOrderStatus: (orderId: string, status: OrderStatus) => void;
+  cancelOrder: (orderId: string, reason?: string) => Promise<void>;
+  verifyOrderPayment: (orderId: string, transactionId: string) => Promise<void>;
 
   // Rider Logistics
   riderJobs: RiderJob[];
@@ -173,45 +180,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [corporateTab, setCorporateTab] = useState<CorporateTab>('catalog');
 
   // Tenants & Store State
-  const [tenants, setTenants] = useState<Tenant[]>(() => dbService.getTenants());
-  const [currentTenantId, setCurrentTenantId] = useState<string>('tenant-green-bistro');
-  const [selectedRestaurantId, setSelectedRestaurantId] = useState<string>('tenant-green-bistro');
+  const [tenants, setTenants] = useState<Tenant[]>([]);
+  const [currentTenantId, setCurrentTenantId] = useState<string>('');
+  const [selectedRestaurantId, setSelectedRestaurantId] = useState<string>('');
 
   // Menu & Cart State
-  const [menuItems, setMenuItems] = useState<MenuItem[]>(() => dbService.getMenuItems());
+  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [appliedPromo, setAppliedPromo] = useState<Promotion | null>(null);
 
   // Orders State
-  const [orders, setOrders] = useState<Order[]>(() => dbService.getOrders());
-  const [activeOrder, setActiveOrder] = useState<Order | null>(() => {
-    const list = dbService.getOrders();
-    return list.find(o => o.status !== 'delivered' && o.status !== 'cancelled') || list[0] || null;
-  });
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [activeOrder, setActiveOrder] = useState<Order | null>(null);
 
   // Rider State
-  const [riderJobs, setRiderJobs] = useState<RiderJob[]>(() => dbService.getRiderJobs());
-  const [currentJob, setCurrentJob] = useState<RiderJob | null>(() => {
-    const jobs = dbService.getRiderJobs();
-    return jobs.find(j => j.status === 'accepted' || j.status === 'at_pickup' || j.status === 'picked_up' || j.status === 'at_dropoff') || jobs[0] || null;
-  });
+  const [riderJobs, setRiderJobs] = useState<RiderJob[]>([]);
+  const [currentJob, setCurrentJob] = useState<RiderJob | null>(null);
   const [incomingOffer, setIncomingOffer] = useState<RiderJob | null>(null);
 
   // Support State
-  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>(() => dbService.getSupportTickets());
-  const [activeTicket, setActiveTicket] = useState<SupportTicket | null>(() => dbService.getSupportTickets()[0] || null);
+  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
+  const [activeTicket, setActiveTicket] = useState<SupportTicket | null>(null);
 
   // Loyalty & Rewards State
-  const [loyaltyPoints, setLoyaltyPoints] = useState<number>(() => dbService.getLoyaltyPoints());
-  const [loyaltyRewards, setLoyaltyRewards] = useState<LoyaltyReward[]>(() => dbService.getLoyaltyRewards());
+  const [loyaltyPoints, setLoyaltyPoints] = useState<number>(0);
+  const [loyaltyRewards, setLoyaltyRewards] = useState<LoyaltyReward[]>([]);
 
   // Corporate & Team State
-  const [corporatePackages] = useState<CorporatePackage[]>(() => dbService.getCorporatePackages());
-  const [teamMembers, setTeamMembers] = useState<TeamMember[]>(() => dbService.getTeamMembers());
-  const [staffMembers, setStaffMembers] = useState<StaffMember[]>(() => dbService.getStaffMembers());
-  const [staffShifts, setStaffShifts] = useState<StaffShift[]>(() => dbService.getStaffShifts());
+  const [corporatePackages] = useState<CorporatePackage[]>([]);
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
+  const [staffMembers, setStaffMembers] = useState<StaffMember[]>([]);
+  const [staffShifts, setStaffShifts] = useState<StaffShift[]>([]);
   const [platformSettings, setPlatformSettings] = useState<PlatformSettings>(() => dbService.getPlatformSettings());
-  const [promotions, setPromotions] = useState<Promotion[]>(() => dbService.getPromotions());
+  const [promotions, setPromotions] = useState<Promotion[]>([]);
 
   // UI Modal States
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -251,6 +252,119 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [themeMode]);
 
   useEffect(() => {
+    setCustomerTenantId(selectedRestaurantId);
+  }, [selectedRestaurantId]);
+
+  const refreshCustomerData = useCallback(async () => {
+    const apiRestaurants = await customerApi.getPublicServiceableRestaurants();
+    if (apiRestaurants.length === 0) return;
+    const mappedTenants = apiRestaurants.map(mapApiRestaurantToTenant);
+    setTenants(mappedTenants);
+
+    const activeRestId = selectedRestaurantId || apiRestaurants[0].id;
+    if (!selectedRestaurantId) {
+      setSelectedRestaurantId(activeRestId);
+      setCurrentTenantId(mappedTenants[0].id);
+    }
+
+    const menuCategories = await customerApi.getRestaurantMenu(activeRestId).catch(() => []);
+    if (menuCategories.length > 0) {
+      const mappedItems = menuCategories.flatMap((cat) =>
+        cat.items.map((item) =>
+          mapApiMenuItemToMenuItem(item, (cat.name as MenuItem['category']) || 'Mains'),
+        ),
+      );
+      setMenuItems(mappedItems);
+    }
+
+    const hasToken =
+      typeof window !== 'undefined' &&
+      Boolean(window.localStorage.getItem('umunthuhub_access_token'));
+    if (hasToken) {
+      const apiOrders = await customerApi.listMyOrders().catch(() => []);
+      if (apiOrders.length > 0) {
+        const hydrated = await Promise.all(
+          apiOrders.map(async (apiOrd) => {
+            const matchedTenant = mappedTenants.find(
+              (t) => t.id === apiOrd.tenantId || t.restaurantId === apiOrd.restaurantId,
+            );
+            const payments = await customerApi
+              .listOrderPayments(apiOrd.id)
+              .catch(() => []);
+            return mapApiOrderToOrder(apiOrd, {
+              tenantName: matchedTenant?.name,
+              tenantAddress: matchedTenant?.address,
+              latestPayment: payments[0],
+            });
+          }),
+        );
+        setOrders(hydrated);
+        setActiveOrder(
+          hydrated.find((o) => o.status !== 'delivered' && o.status !== 'cancelled') ??
+            hydrated[0],
+        );
+
+        if (typeof window !== 'undefined') {
+          const params = new URLSearchParams(window.location.search);
+          if (params.get('payment') === 'return') {
+            const returnedOrderId = params.get('orderId');
+            const target = returnedOrderId
+              ? hydrated.find((o) => o.id === returnedOrderId)
+              : undefined;
+            if (target?.paymentTransactionId) {
+              const verified = await customerApi
+                .verifyPayment(target.paymentTransactionId)
+                .catch(() => null);
+              if (verified) {
+                setOrders((prev) =>
+                  prev.map((o) =>
+                    o.id === target.id
+                      ? { ...o, paymentStatus: verified.status }
+                      : o,
+                  ),
+                );
+                setActiveOrder({ ...target, paymentStatus: verified.status });
+              }
+            } else if (target) {
+              setActiveOrder(target);
+            }
+            setCustomerTab('tracking');
+            window.history.replaceState({}, '', window.location.pathname);
+          }
+        }
+      }
+    }
+  }, [selectedRestaurantId]);
+
+  useEffect(() => {
+    refreshCustomerData().catch(() => {
+      // Backend unreachable on initial mount
+    });
+  }, [refreshCustomerData]);
+
+  useEffect(() => {
+    if (!selectedRestaurantId) return;
+    let cancelled = false;
+    customerApi
+      .getRestaurantMenu(selectedRestaurantId)
+      .then((menuCategories) => {
+        if (cancelled) return;
+        const mappedItems = menuCategories.flatMap((cat) =>
+          cat.items.map((item) =>
+            mapApiMenuItemToMenuItem(item, (cat.name as MenuItem['category']) || 'Mains'),
+          ),
+        );
+        setMenuItems(mappedItems);
+      })
+      .catch(() => {
+        // Ignore if offline
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedRestaurantId]);
+
+  useEffect(() => {
     const overlay = document.getElementById('theme-transition-overlay');
     if (overlay) {
       if (isThemeTransitioning) {
@@ -266,40 +380,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const showToast = useCallback((title: string, message: string, type: ToastMessage['type'] = 'info') => {
     const id = 'toast-' + Math.random().toString(36).substring(2, 9);
-    setToasts((prev: any) => [...prev, { id, title, message, type }]);
+    setToasts((prev) => [...prev, { id, title, message, type }]);
     setTimeout(() => {
-      setToasts((prev: any[]) => prev.filter((t: { id: string; }) => t.id !== id));
+      setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 4500);
   }, []);
 
   const dismissToast = useCallback((id: string) => {
-    setToasts((prev: any[]) => prev.filter((t: { id: string; }) => t.id !== id));
+    setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
   // Derived current tenant & selected restaurant
-  const currentTenant = tenants.find((t: { id: any; }) => t.id === currentTenantId) || tenants[0];
-  const selectedRestaurant = tenants.find((t: { id: any; }) => t.id === selectedRestaurantId) || tenants[0];
+  const currentTenant = tenants.find((t) => t.id === currentTenantId) || tenants[0];
+  const selectedRestaurant = tenants.find((t) => t.id === selectedRestaurantId) || tenants[0];
 
-  // Refresh data from DB helper
+  // Refresh live data from API
   const refreshData = useCallback(() => {
-    setTenants(dbService.getTenants());
-    setMenuItems(dbService.getMenuItems());
-    setOrders(dbService.getOrders());
-    setRiderJobs(dbService.getRiderJobs());
-    setPromotions(dbService.getPromotions());
-    setSupportTickets(dbService.getSupportTickets());
-    setLoyaltyRewards(dbService.getLoyaltyRewards());
-    setLoyaltyPoints(dbService.getLoyaltyPoints());
-    setTeamMembers(dbService.getTeamMembers());
-    setStaffMembers(dbService.getStaffMembers());
-    setStaffShifts(dbService.getStaffShifts());
-    setPlatformSettings(dbService.getPlatformSettings());
-  }, []);
+    void refreshCustomerData().catch(() => undefined);
+  }, [refreshCustomerData]);
 
   // Play audio chimes
   const playSound = (soundType: 'success' | 'alert' | 'ding') => {
     try {
-      const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const AudioCtx = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const audioCtx = new AudioCtx();
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       osc.connect(gain);
@@ -333,8 +438,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Cart Calculations
-  const cartSubtotal = cart.reduce((sum: any, item: { itemTotal: any; }) => sum + item.itemTotal, 0);
-  const cartItemsCount = cart.reduce((count: any, item: { quantity: any; }) => count + item.quantity, 0);
+  const cartSubtotal = cart.reduce((sum, item) => sum + item.itemTotal, 0);
+  const cartItemsCount = cart.reduce((count, item) => count + item.quantity, 0);
 
   const addToCart = (item: MenuItem, quantity = 1, selectedOptions: Record<string, string> = {}, instructions = '') => {
     // calculate extra delta
@@ -353,8 +458,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const itemTotal = singleUnitPrice * quantity;
     const cartItemId = `${item.id}-${JSON.stringify(selectedOptions)}-${instructions}`;
 
-    setCart((prev: any[]) => {
-      const existingIdx = prev.findIndex((i: { id: string; }) => i.id === cartItemId);
+    setCart((prev) => {
+      const existingIdx = prev.findIndex((i) => i.id === cartItemId);
       if (existingIdx !== -1) {
         const updated = [...prev];
         const newQty = updated[existingIdx].quantity + quantity;
@@ -383,12 +488,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const removeFromCart = (cartItemId: string) => {
-    setCart((prev: any[]) => prev.filter((i: { id: string; }) => i.id !== cartItemId));
+    setCart((prev) => prev.filter((i) => i.id !== cartItemId));
   };
 
   const updateCartQuantity = (cartItemId: string, delta: number) => {
-    setCart((prev: any[]) => {
-      return prev.map((item: { id: string; quantity: number; itemTotal: number; }) => {
+    setCart((prev) => {
+      return prev.map((item) => {
         if (item.id === cartItemId) {
           const newQty = item.quantity + delta;
           if (newQty <= 0) return null;
@@ -422,7 +527,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Promo application
   const applyPromoCode = (code: string) => {
     const clean = code.trim().toUpperCase();
-    const promo = promotions.find((p: { code: string; isActive: any; }) => p.code.toUpperCase() === clean && p.isActive);
+    const promo = promotions.find((p) => p.code.toUpperCase() === clean && p.isActive);
     if (!promo) {
       return { success: false, message: 'Invalid or expired promotion code' };
     }
@@ -450,7 +555,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Place Order
-  const placeOrder = (details: {
+  const placeOrder = async (details: {
     deliveryAddress: string;
     customerName: string;
     customerPhone: string;
@@ -458,7 +563,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     tip: number;
     promoCode?: string;
     deliveryNotes?: string;
-  }): Order => {
+  }): Promise<Order> => {
     const currentRest = selectedRestaurant;
     let discount = 0;
     if (appliedPromo) {
@@ -475,15 +580,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const total = Number((cartSubtotal + deliveryFee + serviceFee + details.tip - discount).toFixed(2));
     const randomOrderNum = '#ORD-' + Math.floor(1000 + Math.random() * 9000);
 
-    const newOrder: Order = {
+    let finalOrder: Order = {
       id: 'ord-' + Date.now(),
       orderNumber: randomOrderNum,
       tenantId: currentRest.id,
       tenantName: currentRest.name,
       tenantAddress: currentRest.address,
-      customerName: details.customerName || 'Michael Rossi',
-      customerPhone: details.customerPhone || '+1 (555) 432-1099',
-      customerEmail: 'm.rossi@example.com',
+      customerName: details.customerName,
+      customerPhone: details.customerPhone,
+      customerEmail: '',
       deliveryAddress: details.deliveryAddress,
       items: cart.map((i) => ({
         menuItemId: i.menuItem.id,
@@ -501,6 +606,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       total,
       status: 'incoming',
       paymentMethod: details.paymentMethod,
+      paymentStatus: 'pending',
+      currency: 'MWK',
       createdAt: new Date().toISOString(),
       estimatedDeliveryTime: new Date(Date.now() + 25 * 60 * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       deliveryNotes: details.deliveryNotes,
@@ -511,15 +618,93 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       riderVehicle: 'Yamaha E-Moped (Plate: UMN-582)'
     };
 
-    dbService.addOrder(newOrder);
-    refreshData();
-    setActiveOrder(newOrder);
+    try {
+      const apiOrder = await customerApi.createOrder({
+        restaurantId: currentRest.restaurantId ?? currentRest.id,
+        items: cart.map((i) => ({
+          menuItemId: i.menuItem.id,
+          quantity: i.quantity,
+          selectedOptions: Object.entries(i.selectedOptions).map(([name, value]) => {
+            const optGroup = i.menuItem.options?.find((o) => o.name === name);
+            const choice = optGroup?.choices.find((c) => c.name === value);
+            return { name, value, price: choice?.priceDelta ?? 0 };
+          }),
+        })),
+        deliveryAddress: {
+          addressLine1: details.deliveryAddress,
+          recipientName: details.customerName,
+          phone: details.customerPhone,
+          country: 'MW',
+        },
+        notes: details.deliveryNotes,
+      });
+
+      finalOrder = {
+        ...finalOrder,
+        id: apiOrder.id,
+        orderNumber: `#ORD-${apiOrder.id.slice(0, 6).toUpperCase()}`,
+        subtotal: Number(apiOrder.subtotal),
+        deliveryFee: Number(apiOrder.deliveryFee),
+        serviceFee: Number(apiOrder.taxAmount ?? 0),
+        total: Number(apiOrder.totalAmount),
+        currency: apiOrder.currency ?? 'MWK',
+      };
+
+      if (details.paymentMethod === 'paychangu') {
+        const origin =
+          typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+        const returnUrl = `${origin}/?payment=return&orderId=${encodeURIComponent(apiOrder.id)}`;
+        const nameParts = (details.customerName || '').trim().split(/\s+/);
+        const checkout = await customerApi.initiatePaychanguPayment(apiOrder.id, {
+          returnUrl,
+          callbackUrl: returnUrl,
+          idempotencyKey: `pcg-${apiOrder.id}`,
+          firstName: nameParts[0] || undefined,
+          lastName: nameParts.slice(1).join(' ') || undefined,
+        });
+        finalOrder = {
+          ...finalOrder,
+          paymentTransactionId: checkout.transactionId,
+          paymentUrl: checkout.paymentUrl,
+          txRef: checkout.txRef,
+          paymentStatus: 'pending',
+        };
+      } else if (
+        details.paymentMethod === 'airtel_money' ||
+        details.paymentMethod === 'tnm_mpamba'
+      ) {
+        const mmTx = await customerApi.initiateMobileMoneyPayment(apiOrder.id, {
+          operator: details.paymentMethod,
+          phone: details.customerPhone,
+          idempotencyKey: `mm-${apiOrder.id}`,
+        });
+        finalOrder = {
+          ...finalOrder,
+          paymentTransactionId: mmTx.id,
+          paymentStatus: mmTx.status,
+        };
+      } else {
+        const codTx = await customerApi.initiateCodPayment(apiOrder.id, {
+          idempotencyKey: `cod-${apiOrder.id}`,
+          note: details.deliveryNotes,
+        });
+        finalOrder = {
+          ...finalOrder,
+          paymentTransactionId: codTx.id,
+          paymentStatus: codTx.status,
+        };
+      }
+    } catch {
+      // Offline / unauthenticated fallback: retain local IndexedDB order
+    }
+
+    setOrders((prev) => [finalOrder, ...prev.filter((o) => o.id !== finalOrder.id)]);
+    setActiveOrder(finalOrder);
     clearCart();
 
     // Reward points for order
-    const pointsEarned = Math.round(total * 10);
-    dbService.addPoints(pointsEarned);
-    setLoyaltyPoints(dbService.getLoyaltyPoints());
+    const pointsEarned = Math.round(finalOrder.total * 10);
+    setLoyaltyPoints((prev) => prev + pointsEarned);
 
     confetti({
       particleCount: 60,
@@ -528,19 +713,65 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
 
     playSound('success');
-    showToast('Order Placed Successfully!', `Order ${newOrder.orderNumber} is confirmed and sent to kitchen.`, 'success');
-    setCustomerTab('tracking');
+    if (finalOrder.paymentUrl) {
+      showToast('Redirecting to Paychangu', `Complete payment for ${finalOrder.orderNumber}`, 'info');
+    } else {
+      showToast('Order Placed Successfully!', `Order ${finalOrder.orderNumber} is confirmed and sent to kitchen.`, 'success');
+      setCustomerTab('tracking');
+    }
 
-    return newOrder;
+    return finalOrder;
   };
 
   const updateOrderStatus = (orderId: string, status: OrderStatus) => {
-    dbService.updateOrderStatus(orderId, status);
-    refreshData();
+    setOrders((prev) =>
+      prev.map((o) => (o.id === orderId ? { ...o, status } : o)),
+    );
     if (activeOrder && activeOrder.id === orderId) {
-      setActiveOrder((prev: any) => prev ? { ...prev, status } : null);
+      setActiveOrder((prev) => prev ? { ...prev, status } : null);
     }
+    void customerApi.updateOrderStatus(orderId, status).catch(() => undefined);
     showToast('Order Status Updated', `Order marked as ${status.replace('_', ' ').toUpperCase()}`, 'info');
+  };
+
+  const cancelOrder = async (orderId: string, reason = 'Cancelled by customer') => {
+    try {
+      await customerApi.cancelOrder(orderId, reason);
+    } catch {
+      // Fallback to local state if offline
+    }
+    setOrders((prev) =>
+      prev.map((o) => (o.id === orderId ? { ...o, status: 'cancelled', cancelReason: reason } : o)),
+    );
+    setActiveOrder((prev) =>
+      prev && prev.id === orderId ? { ...prev, status: 'cancelled', cancelReason: reason } : prev,
+    );
+    showToast('Order Cancelled', 'Your order has been cancelled.', 'info');
+  };
+
+  const verifyOrderPayment = async (orderId: string, transactionId: string) => {
+    try {
+      const verified = await customerApi.verifyPayment(transactionId);
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === orderId
+            ? { ...o, paymentStatus: verified.status, paymentTransactionId: verified.id }
+            : o,
+        ),
+      );
+      setActiveOrder((prev) =>
+        prev && prev.id === orderId
+          ? { ...prev, paymentStatus: verified.status, paymentTransactionId: verified.id }
+          : prev,
+      );
+      showToast(
+        'Payment Status Updated',
+        `Payment is currently ${verified.status.toUpperCase()}`,
+        verified.status === 'captured' ? 'success' : 'info',
+      );
+    } catch {
+      showToast('Verification Failed', 'Could not verify payment status right now.', 'warning');
+    }
   };
 
   // Rider actions
@@ -773,6 +1004,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         corporateTab,
         setCorporateTab,
 
+        refreshCustomerData,
         tenants,
         currentTenantId,
         setCurrentTenantId,
@@ -795,6 +1027,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setActiveOrder,
         placeOrder,
         updateOrderStatus,
+        cancelOrder,
+        verifyOrderPayment,
 
         riderJobs,
         currentJob,

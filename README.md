@@ -14,6 +14,7 @@ umunthuhub-foods/
 │ ├── admin/ # Admin portal
 │ ├── customer/ # Customer web app
 │ └── customer-mobile/ # Customer mobile app
+│ └── rider-mobile/ # Rider mobile app
 ├── packages/
 │ ├── ui/ # Shared React UI components
 │ └── shared-types/ # Shared TypeScript types
@@ -44,10 +45,19 @@ Text
 
 ### Customer Mobile (`apps/customer-mobile`)
 - Mobile-optimized customer experience
+- Restaurant browsing, menu details, cart, checkout, order tracking, rewards
+
+### Rider Mobile (`apps/rider-mobile`)
+- Delivery offers, accept/decline flow, pickup and delivery status steps
+- Pickup checklist and daily earnings summary
+- Uses local demo data; no live dispatch or GPS backend is connected yet
+
+### Vendor Mobile (`apps/vendor-mobile`)
+- Kitchen queue with incoming, preparing, and ready order actions
+- Pause/resume new order availability and toggle menu stock
+- Uses local demo data; no live order or inventory sync is connected yet
 
 ### Planned (not yet built)
-- Vendor / Kitchen portal
-- Rider app
 - Corporate ordering portal
 
 ---
@@ -76,6 +86,8 @@ pnpm dev
 pnpm dev:customer   # → http://localhost:3000
 pnpm dev:admin      # → http://localhost:3001
 pnpm dev:mobile
+pnpm dev:rider      # Rider mobile app (Expo)
+pnpm dev:vendor     # Vendor kitchen app (Expo)
 
 What’s Included
 Clean monorepo structure

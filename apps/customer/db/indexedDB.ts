@@ -957,7 +957,7 @@ class UmunthuhubStorageService {
     }
   }
 
-  private saveToLocalStorage(key: string, data: any) {
+  private saveToLocalStorage(key: string, data: unknown) {
     try {
       localStorage.setItem(key, JSON.stringify(data));
     } catch {

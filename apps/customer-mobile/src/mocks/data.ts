@@ -4,7 +4,21 @@ export const categories = [
   { id: '3', name: 'Healthy', icon: '🥗' },
   { id: '4', name: 'Sushi', icon: '🍣' },
   { id: '5', name: 'Dessert', icon: '🍰' },
+  { id: '6', name: 'Sides', icon: '🍟' },
+  { id: '7', name: 'Drinks', icon: '🥤' },
 ];
+
+export interface MenuItem {
+  id: string;
+  restaurantId: string;
+  name: string;
+  description: string;
+  price: number;
+  image: string;
+  categoryId: string;
+  isPopular: boolean;
+  rewardCategory?: 'side' | 'drink';
+}
 
 export const restaurants = [
   {
@@ -39,7 +53,7 @@ export const restaurants = [
   }
 ];
 
-export const menuItems = [
+export const menuItems: MenuItem[] = [
   {
     id: 'm1',
     restaurantId: 'r1',
@@ -99,5 +113,38 @@ export const menuItems = [
     image: 'https://images.unsplash.com/photo-1541519227354-08fa5d50c44d?w=500&q=80',
     categoryId: '3',
     isPopular: true,
-  }
+  },
+  {
+    id: 'm7',
+    restaurantId: 'r1',
+    name: 'Seasoned Fries',
+    description: 'Crispy golden fries with a savory seasoning blend.',
+    price: 4.50,
+    image: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500&q=80',
+    categoryId: '6',
+    isPopular: true,
+    rewardCategory: 'side',
+  },
+  {
+    id: 'm8',
+    restaurantId: 'r2',
+    name: 'Garlic Bread',
+    description: 'Toasted bread with garlic butter and herbs.',
+    price: 5.00,
+    image: 'https://images.unsplash.com/photo-1573140247632-f8fd74997d5c?w=500&q=80',
+    categoryId: '6',
+    isPopular: false,
+    rewardCategory: 'side',
+  },
+  {
+    id: 'm9',
+    restaurantId: 'r3',
+    name: 'Fresh Citrus Juice',
+    description: 'Freshly squeezed seasonal citrus juice.',
+    price: 3.75,
+    image: 'https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=500&q=80',
+    categoryId: '7',
+    isPopular: false,
+    rewardCategory: 'drink',
+  },
 ];

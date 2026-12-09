@@ -94,6 +94,12 @@ export default function AppTabs() {
           href: null,
         }}
       />
+      <Tabs.Screen
+        name="rewards"
+        options={{
+          href: null,
+        }}
+      />
     </Tabs>
   );
 }

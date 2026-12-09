@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { useApp } from '../../context/AppContext';
 import { Settings, Shield, Bell, Moon, Sun, Palette, CheckCircle, Trash2, LogOut, User, Mail, Phone, X } from 'lucide-react';
 
@@ -167,9 +168,11 @@ export const SettingsView: React.FC = () => {
         ) : (
           <>
             <div className="flex items-center gap-4 mb-4">
-              <img
+              <Image
                 src="/umunthuai.png"
                 alt="Profile"
+                width={64}
+                height={64}
                 className="w-16 h-16 rounded-full object-cover ring-2 ring-[#ab3500]/30"
               />
               <div>

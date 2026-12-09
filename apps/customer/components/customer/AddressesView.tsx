@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { customerApi } from '../../lib/api';
 import { MapPin, Plus, Star, Trash2 } from 'lucide-react';
 
 interface Address {
@@ -17,32 +18,35 @@ export const AddressesView: React.FC = () => {
     themeMode
   } = useApp();
 
-  const [addresses, setAddresses] = useState<Address[]>([
-    {
-      id: 'addr-1',
-      label: 'Home',
-      address: '742 Evergreen Terrace, Metropolis',
-      isDefault: true
-    },
-    {
-      id: 'addr-2',
-      label: 'Tech Hub Office',
-      address: '450 Innovation Blvd, Floor 4',
-      isDefault: false
-    },
-    {
-      id: 'addr-3',
-      label: 'Central Studio',
-      address: '128 Artisan Way, Suite 2B',
-      isDefault: false
-    },
-    {
-      id: 'addr-4',
-      label: 'Downtown Plaza',
-      address: '880 Gourmet Square, Metropolis',
-      isDefault: false
-    }
-  ]);
+  const [addresses, setAddresses] = useState<Address[]>([]);
+
+  useEffect(() => {
+    const hasToken =
+      typeof window !== 'undefined' &&
+      Boolean(window.localStorage.getItem('umunthuhub_access_token'));
+    if (!hasToken) return;
+
+    let cancelled = false;
+    customerApi
+      .listAddresses()
+      .then((apiAddresses) => {
+        if (cancelled) return;
+        setAddresses(
+          apiAddresses.map((addr) => ({
+            id: addr.id,
+            label: addr.label || 'Saved Address',
+            address: [addr.addressLine1, addr.city, addr.country].filter(Boolean).join(', '),
+            isDefault: Boolean(addr.isDefault),
+          })),
+        );
+      })
+      .catch(() => {
+        // Keep empty list if unauthenticated or offline
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const [isAddingAddress, setIsAddingAddress] = useState(false);
   const [newAddressLabel, setNewAddressLabel] = useState('');
@@ -66,25 +70,37 @@ export const AddressesView: React.FC = () => {
     showToast('Address Removed', 'Delivery location has been deleted', 'info');
   };
 
-  const handleAddAddress = (e: React.FormEvent) => {
+  const handleAddAddress = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newAddressLabel.trim() || !newAddress.trim()) {
       showToast('Missing Information', 'Please fill in all fields', 'warning');
       return;
     }
 
-    const newAddr: Address = {
-      id: `addr-${Date.now()}`,
-      label: newAddressLabel,
-      address: newAddress,
-      isDefault: false
-    };
+    try {
+      const created = await customerApi.createAddress({
+        label: newAddressLabel.trim(),
+        addressLine1: newAddress.trim(),
+        city: 'Lilongwe',
+        country: 'MW',
+        isDefault: addresses.length === 0,
+      });
 
-    setAddresses(prev => [...prev, newAddr]);
-    setNewAddressLabel('');
-    setNewAddress('');
-    setIsAddingAddress(false);
-    showToast('Address Added', 'New delivery location saved successfully', 'success');
+      const newAddr: Address = {
+        id: created.id,
+        label: created.label || newAddressLabel.trim(),
+        address: [created.addressLine1, created.city, created.country].filter(Boolean).join(', '),
+        isDefault: Boolean(created.isDefault),
+      };
+
+      setAddresses(prev => [...prev, newAddr]);
+      setNewAddressLabel('');
+      setNewAddress('');
+      setIsAddingAddress(false);
+      showToast('Address Added', 'New delivery location saved successfully', 'success');
+    } catch (err) {
+      showToast('Save Failed', err instanceof Error ? err.message : 'Sign in to save addresses', 'error');
+    }
   };
 
   return (

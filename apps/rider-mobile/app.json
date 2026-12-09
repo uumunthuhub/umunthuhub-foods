@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Umunthuhub Rider",
+    "slug": "umunthuhub-rider",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "umunthuhubrider",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-router",
+      "expo-splash-screen",
+      "expo-status-bar"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "ios": {
+      "bundleIdentifier": "com.umunthuhub.rider"
+    },
+    "android": {
+      "package": "com.umunthuhub.rider"
+    }
+  }
+}

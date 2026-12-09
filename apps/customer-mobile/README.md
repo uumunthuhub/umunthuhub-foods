@@ -10,7 +10,9 @@ Built as a universal Expo application, it runs seamlessly on both iOS and Androi
 - **Dynamic Home Dashboard**: Browse categorized foods and featured restaurants.
 - **Restaurant Details & Menus**: View detailed information about restaurants, including delivery times, fees, ratings, and a full menu.
 - **Shopping Cart**: Seamlessly add items to your cart, modify quantities, and review the breakdown of subtotal, taxes, and delivery fees.
-- **In-App Checkout**: Confirm orders with a beautiful native modal (no web views!).
+- **In-App Checkout**: Confirm orders, select delivery details, and apply redeemed rewards.
+- **Rewards & Loyalty**: Earn points on delivered orders, redeem vouchers, and use eligible rewards at checkout.
+- **Sides & Drinks**: Browse eligible menu add-ons and select a complimentary side or drink with a reward voucher.
 - **Dark & Light Mode**: Full theme support out of the box using NativeWind.
 
 ## 🛠 Tech Stack

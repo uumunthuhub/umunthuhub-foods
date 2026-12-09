@@ -5,7 +5,6 @@ import { AppProvider, useApp } from "../context/AppContext";
 import { Header } from "../components/layout/Header";
 import { NavigationSidebar } from "../components/layout/NavigationSidebar";
 import { Footer } from "../components/layout/Footer";
-import { dbService } from "../db/indexedDB";
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -102,17 +101,9 @@ const MainAppContent: React.FC = () => {
 
   const handleAdminAuthSuccess = (
     mode: "existing" | "new_no_org" | "incomplete_step",
-    userEmail?: string,
+    _userEmail?: string,
   ) => {
     if (mode === "existing") {
-      // Get the logged-in user and set their organization ID
-      const user = userEmail
-        ? dbService.findUserByEmail(userEmail)
-        : dbService.getAdminUsers()[0];
-      // PROTOTYPE MODE: If no user found or no organizationId, use default org for demo
-      const orgId = user?.organizationId || "org-vance-hospitality";
-      setCurrentOrganizationId(orgId);
-      // Signed in → go straight to portal (store selector)
       setAdminViewMode("store_selector");
       setAppScreen("portal");
     } else if (mode === "incomplete_step") {

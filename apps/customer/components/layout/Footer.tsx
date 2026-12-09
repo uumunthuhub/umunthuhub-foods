@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { useApp } from '../../context/AppContext';
 
 export const Footer: React.FC = () => {
@@ -69,9 +70,11 @@ export const Footer: React.FC = () => {
           {/* Brand Column */}
           <div className="space-y-4">
             <div className="flex items-center gap-2">
-              <img
+              <Image
                 src="/umunthuhub-logo.png"
                 alt="Umunthuhub-Foods"
+                width={32}
+                height={32}
                 className="w-8 h-8 rounded-lg object-cover"
               />
               <span className={`font-heading font-bold text-base ${

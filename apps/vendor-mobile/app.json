@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "Umunthuhub Vendor",
+    "slug": "umunthuhub-vendor",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "umunthuhubvendor",
+    "userInterfaceStyle": "automatic",
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "ios": {
+      "bundleIdentifier": "com.umunthuhub.vendor"
+    },
+    "android": {
+      "package": "com.umunthuhub.vendor"
+    }
+  }
+}

@@ -6,6 +6,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Home, CreditCard, Gift, Bell, Receipt, Star, Bookmark, HeadphonesIcon, FileText, AlertCircle, User, Award, Edit2, Check } from 'lucide-react-native';
 import { useAppStore } from '../store/useAppStore';
+import { useRouter } from 'expo-router';
 
 const MENU_SECTIONS = [
   {
@@ -13,7 +14,7 @@ const MENU_SECTIONS = [
     items: [
       { icon: <Home size={20} color="#f97316" />, label: 'Delivery Addresses', subtitle: '742 Evergreen Terrace (Home)' },
       { icon: <CreditCard size={20} color="#f97316" />, label: 'Payment Methods', subtitle: 'Apple Pay · Visa •••• 4242' },
-      { icon: <Gift size={20} color="#f97316" />, label: 'Rewards & Points', subtitle: '1,240 pts — Silver Tier' },
+      { icon: <Gift size={20} color="#f97316" />, label: 'Rewards & Points', subtitle: 'Earn points and redeem rewards' },
       { icon: <Bell size={20} color="#f97316" />, label: 'Notification Preferences', subtitle: 'Push, Email, SMS enabled' },
     ],
   },
@@ -36,7 +37,8 @@ const MENU_SECTIONS = [
 ];
 
 export default function ProfileScreen() {
-  const { logout, orders } = useAppStore();
+  const { logout, orders, loyaltyPoints, lifetimeLoyaltyPoints } = useAppStore();
+  const router = useRouter();
   const scheme = useColorScheme();
   const dark = scheme === 'dark';
 
@@ -134,7 +136,9 @@ export default function ProfileScreen() {
                   <Text style={{ color: textSecondary, fontSize: 13, marginTop: 2 }}>{phone}</Text>
                   <View style={[styles.tierPill, { marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
                     <Award size={14} color="#92400e" />
-                    <Text style={{ color: '#92400e', fontWeight: '800', fontSize: 11 }}>Silver Member · 1,240 pts</Text>
+                    <Text style={{ color: '#92400e', fontWeight: '800', fontSize: 11 }}>
+                      {lifetimeLoyaltyPoints >= 3000 ? 'Platinum Member' : 'Silver Member'} · {loyaltyPoints.toLocaleString()} pts
+                    </Text>
                   </View>
                 </>
               )}
@@ -147,7 +151,7 @@ export default function ProfileScreen() {
               { label: 'Orders', value: orders.length.toString() },
               { label: 'Completed', value: completedOrders.toString() },
               { label: 'Total Spent', value: `$${totalSpent.toFixed(0)}` },
-              { label: 'Rewards', value: '1,240' },
+              { label: 'Rewards', value: loyaltyPoints.toLocaleString() },
             ].map((stat, i) => (
               <View key={i} style={[styles.stat, i < 3 && { borderRightWidth: 1, borderRightColor: border }]}>
                 <Text style={{ fontSize: 18, fontWeight: '900', color: '#f97316' }}>{stat.value}</Text>
@@ -192,6 +196,9 @@ export default function ProfileScreen() {
               {section.items.map((item, i) => (
                 <TouchableOpacity
                   key={i}
+                  onPress={() => {
+                    if (item.label === 'Rewards & Points') router.push('../rewards');
+                  }}
                   style={[
                     styles.menuItem,
                     i < section.items.length - 1 && { borderBottomWidth: 1, borderBottomColor: border },
@@ -201,7 +208,11 @@ export default function ProfileScreen() {
                   <View style={{ marginRight: 16 }}>{item.icon}</View>
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontWeight: '700', color: textPrimary, fontSize: 14 }}>{item.label}</Text>
-                    <Text style={{ color: textSecondary, fontSize: 12, marginTop: 1 }}>{item.subtitle}</Text>
+                    <Text style={{ color: textSecondary, fontSize: 12, marginTop: 1 }}>
+                      {item.label === 'Rewards & Points'
+                        ? `${loyaltyPoints.toLocaleString()} pts · ${item.subtitle}`
+                        : item.subtitle}
+                    </Text>
                   </View>
                   <Text style={{ color: textSecondary, fontSize: 18 }}>›</Text>
                 </TouchableOpacity>

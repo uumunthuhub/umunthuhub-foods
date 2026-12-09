@@ -26,7 +26,7 @@ export const CheckoutView: React.FC = () => {
   const [tipAmount, setTipAmount] = useState<number>(5.00);
   const [customTip, setCustomTip] = useState('');
   const [isCustomTip, setIsCustomTip] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<Order['paymentMethod']>('apple_pay');
+  const [paymentMethod, setPaymentMethod] = useState<Order['paymentMethod']>('cod');
   const [promoCodeInput, setPromoCodeInput] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -84,7 +84,7 @@ export const CheckoutView: React.FC = () => {
   const currentTip = isCustomTip ? (parseFloat(customTip) || 0) : tipAmount;
   const grandTotal = Math.max(0, cartSubtotal + deliveryFee + serviceFee + currentTip - discount);
 
-  const handlePlaceOrder = (e: React.FormEvent) => {
+  const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!address.trim()) {
       showToast('Missing Address', 'Please provide a valid delivery address', 'warning');
@@ -92,8 +92,8 @@ export const CheckoutView: React.FC = () => {
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      placeOrder({
+    try {
+      const order = await placeOrder({
         customerName: name,
         customerPhone: phone,
         deliveryAddress: address,
@@ -101,8 +101,12 @@ export const CheckoutView: React.FC = () => {
         tip: currentTip,
         deliveryNotes
       });
+      if (order.paymentUrl && typeof window !== 'undefined') {
+        window.location.assign(order.paymentUrl);
+      }
+    } finally {
       setIsSubmitting(false);
-    }, 600);
+    }
   };
 
   return (
@@ -405,17 +409,18 @@ export const CheckoutView: React.FC = () => {
 
             <div className="space-y-2">
               {[
-                { id: 'apple_pay', label: 'Apple Pay / Google Pay', icon: 'contactless', badge: 'Instant Touch ID' },
-                { id: 'card', label: 'Credit or Debit Card', icon: 'credit_card', badge: 'Visa •••• 4242' },
-                { id: 'corporate_account', label: 'Corporate Food Account', icon: 'corporate_fare', badge: 'Acme Corp Allowance ($150)' },
-                { id: 'cash', label: 'Cash On Delivery', icon: 'payments', badge: 'Exact change preferred' },
+                { id: 'cod', label: 'Cash On Delivery (COD)', icon: 'payments', badge: 'Pay cash to rider' },
+                { id: 'airtel_money', label: 'Airtel Money (Direct Push)', icon: 'smartphone', badge: 'Instant USSD prompt' },
+                { id: 'tnm_mpamba', label: 'TNM Mpamba (Direct Push)', icon: 'smartphone', badge: 'Instant USSD prompt' },
+                { id: 'paychangu', label: 'Paychangu (Hosted Checkout)', icon: 'account_balance_wallet', badge: 'Card / Mobile Money' },
+                { id: 'corporate_account', label: 'Corporate Food Account', icon: 'corporate_fare', badge: 'Corporate Allowance' },
               ].map(method => {
                 const isSelected = paymentMethod === method.id;
                 return (
                   <button
                     key={method.id}
                     type="button"
-                    onClick={() => setPaymentMethod(method.id as any)}
+                    onClick={() => setPaymentMethod(method.id as Order['paymentMethod'])}
                     className={`w-full flex items-center justify-between p-3.5 rounded-2xl border transition-all text-left cursor-pointer ${
                       isSelected
                         ? 'bg-[#ff6b35]/10 border-2 border-[#ab3500] text-[#ab3500]'

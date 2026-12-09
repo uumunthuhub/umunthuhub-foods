@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import Image from "next/image";
 import { useApp } from "../../context/AppContext";
 import { ProductCard } from "../common/ProductCard";
 import { FoodScrollIndicator } from "../common/FoodScrollIndicator";
@@ -127,7 +128,7 @@ export const CustomerHome: React.FC = () => {
     const vid = videoRef.current;
     if (!vid) return;
     if (vid.paused) {
-      vid.play();
+      void vid.play().catch(() => {});
       setIsVideoPaused(false);
     } else {
       vid.pause();
@@ -474,7 +475,7 @@ export const CustomerHome: React.FC = () => {
           ].map((filter) => (
             <button
               key={filter.id}
-              onClick={() => setActiveFilter(filter.id as any)}
+              onClick={() => setActiveFilter(filter.id as "all" | "rating" | "speed" | "free_delivery")}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeFilter === filter.id
                   ? "bg-[#f3f3f3] text-[#ab3500] font-bold border border-[#ab3500]"
@@ -542,10 +543,12 @@ export const CustomerHome: React.FC = () => {
               <div>
                 {/* Banner with Badges */}
                 <div className="relative h-48 w-full overflow-hidden">
-                  <img
+                  <Image
                     src={tenant.banner}
                     alt={tenant.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    fill
+                    sizes="(max-width: 768px) 100vw, 33vw"
+                    className="object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   <div className="absolute inset-0 bg-linear-to-t from-black/60 via-transparent to-black/20" />
 
@@ -625,9 +628,11 @@ export const CustomerHome: React.FC = () => {
                 {/* Info block */}
                 <div className="p-5 space-y-3">
                   <div className="flex items-center gap-3">
-                    <img
+                    <Image
                       src={tenant.logo}
                       alt={tenant.name}
+                      width={40}
+                      height={40}
                       className={`w-10 h-10 rounded-xl object-cover border shadow-sm ${
                         themeMode === "warm"
                           ? "border-[#d4c4b8]/60"

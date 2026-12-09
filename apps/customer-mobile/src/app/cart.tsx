@@ -4,41 +4,131 @@ import {
   StyleSheet, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAppStore } from '../store/useAppStore';
+import { menuItems } from '../mocks/data';
+import { CartItem, useAppStore } from '../store/useAppStore';
 import { useRouter } from 'expo-router';
 import { useColorScheme } from 'react-native';
 import { Confetti } from '../components/Confetti';
 import { ShoppingCart, Trash2, MapPin, Coins, CreditCard, Receipt } from 'lucide-react-native';
 
 export default function CartScreen() {
-  const { cart, updateQuantity, removeFromCart, placeOrder, cartTotal } = useAppStore();
+  const {
+    cart,
+    updateQuantity,
+    removeFromCart,
+    placeOrder,
+    cartTotal,
+    redeemedRewards,
+  } = useAppStore();
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
-  const [address, setAddress] = useState('742 Evergreen Terrace');
-  const [name, setName] = useState('Michael Rossi');
-  const [phone, setPhone] = useState('+1 (555) 432-1099');
+  const [address, setAddress] = useState('');
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
   const [notes, setNotes] = useState('');
   const [tip, setTip] = useState(5);
   const [payment, setPayment] = useState('Apple Pay');
+  const [checkoutError, setCheckoutError] = useState('');
+  const [appliedRewardId, setAppliedRewardId] = useState<string | null>(null);
+  const [selectedRewardItemId, setSelectedRewardItemId] = useState<string | null>(null);
   const router = useRouter();
   const scheme = useColorScheme();
   const dark = scheme === 'dark';
 
-  const tax = cartTotal() * 0.08;
-  const delivery = 2.99;
-  const total = cartTotal() + tax + delivery;
+  const subtotal = cartTotal();
+  const selectedReward = redeemedRewards.find(
+    (reward) => reward.id === appliedRewardId && reward.usesRemaining > 0
+  );
+  const cartRestaurantIds = new Set(
+    cart
+      .map((item) => menuItems.find((menuItem) => menuItem.id === item.menuItemId)?.restaurantId)
+      .filter((restaurantId): restaurantId is string => Boolean(restaurantId))
+  );
+  const rewardMenuItems = menuItems.filter(
+    (item) => item.rewardCategory && cartRestaurantIds.has(item.restaurantId)
+  );
+  const rewardItem = selectedReward?.benefit === 'free-item'
+    ? rewardMenuItems.find((item) => item.id === selectedRewardItemId)
+    : undefined;
+  const rewardCanApply = selectedReward
+    ? selectedReward.benefit === 'discount'
+      ? subtotal >= (selectedReward.minimumSubtotal ?? 0)
+      : selectedReward.benefit === 'free-item'
+        ? cart.some((item) => !item.rewardCategory) && rewardMenuItems.length > 0
+        : true
+    : false;
+  const activeReward = rewardCanApply ? selectedReward : undefined;
+  const discount = activeReward?.benefit === 'discount'
+    ? Math.min(activeReward.discountAmount ?? 0, subtotal)
+    : 0;
+  const delivery = activeReward?.benefit === 'free-delivery' ? 0 : 2.99;
+  const tax = Math.max(0, subtotal - discount) * 0.08;
+  const total = subtotal - discount + tax + delivery;
+
+  const selectReward = (rewardId: string) => {
+    const reward = redeemedRewards.find((item) => item.id === rewardId && item.usesRemaining > 0);
+    if (!reward) return;
+
+    const eligible = reward.benefit === 'discount'
+      ? subtotal >= (reward.minimumSubtotal ?? 0)
+      : reward.benefit === 'free-item'
+        ? cart.some((item) => !item.rewardCategory) && rewardMenuItems.length > 0
+        : true;
+
+    if (!eligible) {
+      setCheckoutError(
+        reward.benefit === 'discount'
+          ? `This voucher requires a $${(reward.minimumSubtotal ?? 0).toFixed(2)} subtotal.`
+          : 'Add a main item from a restaurant with sides or drinks to use this voucher.'
+      );
+      return;
+    }
+
+    setAppliedRewardId(reward.id);
+    setCheckoutError('');
+  };
 
   const handleCheckout = () => {
+    const digitsInPhone = phone.replace(/\D/g, '').length;
+    if (!address.trim() || !name.trim() || digitsInPhone < 7) {
+      setCheckoutError('Enter a delivery address, recipient name, and a valid phone number.');
+      return;
+    }
+    if (appliedRewardId && (!activeReward || (activeReward.benefit === 'free-item' && !rewardItem))) {
+      setCheckoutError(
+        activeReward?.benefit === 'free-item'
+          ? 'Choose a side or drink for your free-item voucher.'
+          : 'The selected voucher is no longer eligible for this order.'
+      );
+      return;
+    }
+
     placeOrder({
       items: cart,
-      subtotal: cartTotal(),
+      subtotal,
       deliveryFee: delivery,
       tax,
       tip,
       total: total + tip,
       paymentMethod: payment,
-      address,
+      address: address.trim(),
+      recipientName: name.trim(),
+      recipientPhone: phone.trim(),
+      deliveryInstructions: notes.trim(),
+      discount,
+      redeemedRewardId: activeReward?.id,
+      rewardItem: rewardItem
+        ? {
+            id: `reward-${rewardItem.id}`,
+            menuItemId: rewardItem.id,
+            quantity: 1,
+            price: 0,
+            name: `${rewardItem.name} (Reward)`,
+            rewardCategory: rewardItem.rewardCategory,
+          } satisfies CartItem
+        : undefined,
     });
+    setCheckoutError('');
     setShowCheckoutModal(false);
     setShowConfetti(true);
     setTimeout(() => {
@@ -175,7 +265,10 @@ export default function CartScreen() {
                   placeholder="Full Street Address"
                   placeholderTextColor={textSecondary}
                   value={address}
-                  onChangeText={setAddress}
+                  onChangeText={(value) => {
+                    setAddress(value);
+                    setCheckoutError('');
+                  }}
                   style={[styles.input, { backgroundColor: inputBg, color: textPrimary, borderColor: border }]}
                 />
                 <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -183,14 +276,20 @@ export default function CartScreen() {
                     placeholder="Recipient Name"
                     placeholderTextColor={textSecondary}
                     value={name}
-                    onChangeText={setName}
+                    onChangeText={(value) => {
+                      setName(value);
+                      setCheckoutError('');
+                    }}
                     style={[styles.input, { flex: 1, backgroundColor: inputBg, color: textPrimary, borderColor: border }]}
                   />
                   <TextInput
                     placeholder="Phone"
                     placeholderTextColor={textSecondary}
                     value={phone}
-                    onChangeText={setPhone}
+                    onChangeText={(value) => {
+                      setPhone(value);
+                      setCheckoutError('');
+                    }}
                     keyboardType="phone-pad"
                     style={[styles.input, { flex: 1, backgroundColor: inputBg, color: textPrimary, borderColor: border }]}
                   />
@@ -202,6 +301,11 @@ export default function CartScreen() {
                   onChangeText={setNotes}
                   style={[styles.input, { backgroundColor: inputBg, color: textPrimary, borderColor: border }]}
                 />
+                {checkoutError ? (
+                  <Text accessibilityRole="alert" style={{ color: '#dc2626', fontSize: 12 }}>
+                    {checkoutError}
+                  </Text>
+                ) : null}
               </View>
 
               {/* Tip */}
@@ -254,6 +358,94 @@ export default function CartScreen() {
                 ))}
               </View>
 
+              {/* Rewards */}
+              <View style={[styles.section, { backgroundColor: surface, borderColor: border }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                  <Coins size={16} color={textPrimary} />
+                  <Text style={[styles.sectionTitle, { color: textPrimary, marginBottom: 0 }]}>My Rewards</Text>
+                </View>
+                {redeemedRewards.filter((reward) => reward.usesRemaining > 0).length === 0 ? (
+                  <Text style={{ color: textSecondary, fontSize: 12 }}>
+                    Redeem points from your Rewards page to apply a voucher here.
+                  </Text>
+                ) : (
+                  redeemedRewards.filter((reward) => reward.usesRemaining > 0).map((reward) => {
+                    const isSelected = activeReward?.id === reward.id;
+                    const canMeetMinimum = reward.benefit !== 'discount'
+                      || subtotal >= (reward.minimumSubtotal ?? 0);
+                    return (
+                      <TouchableOpacity
+                        key={`${reward.id}-${reward.redeemedAt}`}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: isSelected, disabled: !canMeetMinimum }}
+                        onPress={() => {
+                          if (isSelected) {
+                            setAppliedRewardId(null);
+                            setSelectedRewardItemId(null);
+                            setCheckoutError('');
+                          } else {
+                            selectReward(reward.id);
+                          }
+                        }}
+                        style={[
+                          styles.paymentOption,
+                          {
+                            borderColor: isSelected ? '#f97316' : border,
+                            backgroundColor: isSelected ? 'rgba(249,115,22,0.08)' : inputBg,
+                            opacity: canMeetMinimum ? 1 : 0.65,
+                          },
+                        ]}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ color: isSelected ? '#f97316' : textPrimary, fontWeight: '700' }}>
+                            {reward.title}
+                          </Text>
+                          <Text style={{ color: textSecondary, fontSize: 11, marginTop: 3 }}>
+                            {reward.promoCode}
+                            {reward.benefit === 'free-delivery' ? ` · ${reward.usesRemaining} uses left` : ''}
+                          </Text>
+                        </View>
+                        <Text style={{ color: isSelected ? '#f97316' : textSecondary, fontSize: 12, fontWeight: '700' }}>
+                          {isSelected
+                            ? 'Applied'
+                            : !canMeetMinimum
+                              ? `Min. $${(reward.minimumSubtotal ?? 0).toFixed(2)}`
+                              : 'Apply'}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })
+                )}
+                {activeReward?.benefit === 'free-item' ? (
+                  <View style={{ gap: 8 }}>
+                    <Text style={{ color: textSecondary, fontSize: 12 }}>Choose one free side or drink:</Text>
+                    {rewardMenuItems.map((item) => (
+                      <TouchableOpacity
+                        key={item.id}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: selectedRewardItemId === item.id }}
+                        onPress={() => setSelectedRewardItemId(item.id)}
+                        style={[
+                          styles.paymentOption,
+                          {
+                            borderColor: selectedRewardItemId === item.id ? '#f97316' : border,
+                            backgroundColor: selectedRewardItemId === item.id ? 'rgba(249,115,22,0.08)' : inputBg,
+                          },
+                        ]}
+                      >
+                        <Text style={{ color: textPrimary, fontWeight: '700' }}>{item.name}</Text>
+                        <Text style={{ color: '#16a34a', fontWeight: '800' }}>FREE</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                ) : null}
+                {checkoutError ? (
+                  <Text accessibilityRole="alert" style={{ color: '#dc2626', fontSize: 12 }}>
+                    {checkoutError}
+                  </Text>
+                ) : null}
+              </View>
+
               {/* Order summary mini */}
               <View style={[styles.section, { backgroundColor: surface, borderColor: border }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 }}>
@@ -262,6 +454,7 @@ export default function CartScreen() {
                 </View>
                 {[
                   ['Subtotal', `$${cartTotal().toFixed(2)}`],
+                  ...(discount > 0 ? [['Reward discount', `−$${discount.toFixed(2)}`]] : []),
                   ['Delivery', `$${delivery.toFixed(2)}`],
                   ['Tax', `$${tax.toFixed(2)}`],
                   ['Tip', `$${tip.toFixed(2)}`],
@@ -278,7 +471,11 @@ export default function CartScreen() {
               </View>
 
               {/* Place Order */}
-              <TouchableOpacity style={[styles.checkoutBtn, { marginTop: 8 }]} onPress={handleCheckout}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={[styles.checkoutBtn, { marginTop: 8 }]}
+                onPress={handleCheckout}
+              >
                 <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>
                   🚀 Place Order — ${(total + tip).toFixed(2)}
                 </Text>

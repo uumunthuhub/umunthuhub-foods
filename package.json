@@ -7,10 +7,16 @@
     "dev:customer": "pnpm --filter customer-app dev",
     "dev:admin": "pnpm --filter admin-portal dev",
     "dev:mobile": "pnpm --filter customer-mobile start",
+    "dev:rider": "pnpm --filter rider-mobile start",
+    "dev:vendor": "pnpm --filter vendor-mobile start",
+    "dev:api": "pnpm --filter api start:dev",
     "build": "pnpm --filter \"./apps/**\" build",
     "build:customer": "pnpm --filter customer-app build",
     "build:admin": "pnpm --filter admin-portal build",
+    "build:api": "pnpm --filter api build",
     "lint": "pnpm --filter \"./apps/**\" lint",
+    "lint:api": "pnpm --filter api lint",
+    "test:api": "pnpm --filter api test",
     "type-check": "pnpm --filter \"./packages/**\" type-check"
   },
   "devDependencies": {

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Image from 'next/image';
 import { useApp } from '../../context/AppContext';
 
 export const OrderTrackingView: React.FC = () => {
@@ -12,6 +13,8 @@ export const OrderTrackingView: React.FC = () => {
     setActiveOrder,
     setPersona,
     setVendorTab,
+    cancelOrder,
+    verifyOrderPayment,
     themeMode
   } = useApp();
 
@@ -75,7 +78,7 @@ export const OrderTrackingView: React.FC = () => {
           themeMode === 'warm' ? 'text-[#6b5a4a]' :
           themeMode === 'dark' ? 'text-[#c4c4c4]' :
           'text-[#594139]'
-        }`}>You don't have any active deliveries at the moment.</p>
+        }`}>You don&apos;t have any active deliveries at the moment.</p>
         <button
           onClick={() => setCustomerTab('home')}
           className="px-5 py-2 rounded-xl glass-button-primary text-xs font-bold"
@@ -373,9 +376,11 @@ export const OrderTrackingView: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-3.5">
-              <img
+              <Image
                 src={order.riderAvatar || "/umunthuhub-profile.png"}
                 alt="Courier"
+                width={56}
+                height={56}
                 className="w-14 h-14 rounded-2xl object-cover border-2 border-white shadow-md"
               />
               <div className="flex-1 min-w-0">
@@ -595,10 +600,51 @@ export const OrderTrackingView: React.FC = () => {
                 themeMode === 'dark' ? 'border-t-white/20 text-[#f5f5f5]' :
                 'border-t-[#e1bfb5]/40 text-[#1a1c1c]'
               }`}>
-                <span>Paid via {order.paymentMethod.replace('_', ' ').toUpperCase()}</span>
-                <span className="text-[#ab3500]">${order.total.toFixed(2)}</span>
+                <span>
+                  {order.paymentMethod.replace('_', ' ').toUpperCase()} ({(order.paymentStatus ?? 'pending').toUpperCase()})
+                </span>
+                <span className="text-[#ab3500]">
+                  {order.currency === 'MWK' ? `MWK ${order.total.toLocaleString()}` : `$${order.total.toFixed(2)}`}
+                </span>
               </div>
             </div>
+
+            {(order.paymentUrl ||
+              (order.paymentMethod === 'paychangu' &&
+                order.paymentTransactionId &&
+                order.paymentStatus === 'pending') ||
+              ['incoming', 'accepted'].includes(order.status)) && (
+              <div className="flex flex-wrap gap-2 pt-2">
+                {order.paymentUrl && order.paymentStatus === 'pending' && (
+                  <a
+                    href={order.paymentUrl}
+                    className="flex-1 text-center py-2 px-3 rounded-xl bg-[#006c4f] hover:bg-[#00553e] text-white text-xs font-bold transition-colors"
+                  >
+                    Pay via Paychangu
+                  </a>
+                )}
+                {order.paymentMethod === 'paychangu' &&
+                  order.paymentTransactionId &&
+                  order.paymentStatus === 'pending' && (
+                    <button
+                      type="button"
+                      onClick={() => void verifyOrderPayment(order.id, order.paymentTransactionId!)}
+                      className="flex-1 py-2 px-3 rounded-xl bg-[#24619d] hover:bg-[#1b4a78] text-white text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      Verify Payment
+                    </button>
+                  )}
+                {['incoming', 'accepted'].includes(order.status) && (
+                  <button
+                    type="button"
+                    onClick={() => void cancelOrder(order.id)}
+                    className="flex-1 py-2 px-3 rounded-xl bg-[#ba1a1a]/15 hover:bg-[#ba1a1a]/25 text-[#ba1a1a] text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    Cancel Order
+                  </button>
+                )}
+              </div>
+            )}
 
             <div className="pt-2 text-center">
               <button
